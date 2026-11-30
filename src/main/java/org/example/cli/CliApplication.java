@@ -175,7 +175,7 @@ public class CliApplication {
     private String optional(
             Map<String, List<String>> options, String name) {
         List<String> values = options.get(name);
-        return values == null ? null : values.getFirst();
+        return values == null ? null : values.get(0);
     }
 
     private void validateOptions(Map<String, List<String>> options,
