@@ -7,6 +7,9 @@ import org.example.source.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.example.storage.DataStorage;
+import org.example.storage.StorageCoordinator;
+import org.example.storage.WriteMode;
 
 import java.io.IOException;
 import java.util.List;
@@ -20,11 +23,17 @@ public class PollingScheduler {
 
     private final ScheduledExecutorService executor;
     private final SourceRegistry registry;
+    private final DataStorage storage;
+    private final StorageCoordinator storageCoordinator;
 
     public PollingScheduler( ScheduledExecutorService executor,
-                             SourceRegistry registry) {
+                             SourceRegistry registry,
+                             DataStorage storage,
+                             StorageCoordinator storageCoordinator) {
         this.executor = executor;
         this.registry = registry;
+        this.storage = storage;
+        this.storageCoordinator = storageCoordinator;
     }
 
     public ScheduledFuture<?> schedule(
@@ -54,6 +63,13 @@ public class PollingScheduler {
 
         try {
             List<DataRecord> records = source.fetch(request.parameters());
+
+            storageCoordinator.save(
+                    storage,
+                    records,
+                    WriteMode.APPEND
+            );
+
             result = "OK records=" + records.size();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
