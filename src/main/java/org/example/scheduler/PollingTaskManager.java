@@ -2,20 +2,30 @@ package org.example.scheduler;
 
 import org.example.model.PollRequest;
 import org.springframework.stereotype.Service;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class PollingTaskManager {
 
     private final PollingScheduler scheduler;
     private final Map<String, ScheduledFuture<?>> tasks = new ConcurrentHashMap<>();
+    private static final Logger logger = LoggerFactory.getLogger(PollingTaskManager.class);
+    private final ScheduledExecutorService executor;
 
-    public PollingTaskManager(PollingScheduler scheduler) {
+    public PollingTaskManager(PollingScheduler scheduler,
+                              ScheduledExecutorService executor) {
         this.scheduler = scheduler;
+        this.executor = executor;
     }
 
     public String start(PollRequest request, long intervalSeconds) {
@@ -61,5 +71,28 @@ public class PollingTaskManager {
         }
 
         return  result;
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        logger.info("Stopping polling tasks");
+
+        for (ScheduledFuture<?> future : tasks.values()) {
+            future.cancel(false);
+        }
+        executor.shutdown();
+
+        try {
+            if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
+                logger.warn("Some tasks are still running");
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+            logger.warn("Shutdown interrupted", e);
+        }
+
+        logger.info("Polling shutdown requested");
     }
 }
