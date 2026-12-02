@@ -91,4 +91,33 @@ class JsonStorageTest {
                 storage::readAll
         );
     }
+
+    @Test
+    void shouldReadRecordsBySource() throws IOException {
+        Path file = tempDir.resolve("filtered.json");
+
+        DataStorage storage =
+                new JsonStorage(file, new ObjectMapper());
+
+        DataRecord weather = createRecord("temperature");
+
+        DataRecord book = new DataRecord(
+                "open-library",
+                "Harry Potter",
+                "1",
+                "book",
+                "2026-12-01T12:00:00"
+        );
+
+        storage.save(
+                List.of(weather, book),
+                WriteMode.OVERWRITE
+        );
+
+        List<DataRecord> result =
+                storage.readBySource("open-meteo");
+
+        assertEquals(1, result.size());
+        assertEquals("temperature", result.get(0).name());
+    }
 }
