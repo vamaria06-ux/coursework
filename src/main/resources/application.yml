@@ -1,0 +1,32 @@
+aggregator:
+  thread-count: 3
+  interval-seconds: 5
+
+  storage:
+    format: json
+    file: data/polling-results.json
+    mode: append
+
+  sources:
+    - name: open-meteo
+      requests:
+        - parameters:
+            latitude: "59.93"
+            longitude: "30.31"
+        - parameters:
+            latitude: "55.75"
+            longitude: "37.62"
+
+    - name: open-library
+      requests:
+        - parameters:
+            q: "harry potter"
+        - parameters:
+            q: "the hobbit"
+
+    - name: rick-morty
+      requests:
+        - parameters:
+            name: "rick"
+        - parameters:
+            name: "morty"
