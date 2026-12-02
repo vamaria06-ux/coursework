@@ -120,4 +120,24 @@ class JsonStorageTest {
         assertEquals(1, result.size());
         assertEquals("temperature", result.get(0).name());
     }
+
+    @Test
+    void shouldReadAllWhenSourceIsNull() throws IOException {
+        Path file = tempDir.resolve("all.json");
+
+        DataStorage storage =
+                new JsonStorage(file, new ObjectMapper());
+
+        storage.save(
+                List.of(
+                        createRecord("temperature"),
+                        createRecord("humidity")
+                ),
+                WriteMode.OVERWRITE
+        );
+
+        List<DataRecord> records = storage.readBySource(null);
+
+        assertEquals(2, records.size());
+    }
 }
