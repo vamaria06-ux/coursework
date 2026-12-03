@@ -39,6 +39,8 @@ class PollingControllerTest {
         when(properties.threadCount()).thenReturn(3);
         when(properties.intervalSeconds()).thenReturn(5L);
         when(properties.sources()).thenReturn(createSources());
+        when(manager.getState())
+                .thenReturn(PollingSessionManager.State.RUNNING);
 
         assertDoesNotThrow(() ->
                 mockMvc.perform(post("/polling/start"))
@@ -71,6 +73,8 @@ class PollingControllerTest {
 
         when(properties.threadCount()).thenReturn(3);
         when(properties.intervalSeconds()).thenReturn(5L);
+        when(manager.getState())
+                .thenReturn(PollingSessionManager.State.STOPPED);
 
         assertDoesNotThrow(() ->
                 mockMvc.perform(post("/polling/stop"))
@@ -90,6 +94,8 @@ class PollingControllerTest {
         when(properties.threadCount()).thenReturn(3);
         when(properties.intervalSeconds()).thenReturn(5L);
         when(properties.sources()).thenReturn(createSources());
+        when(manager.getState())
+                .thenReturn(PollingSessionManager.State.RUNNING);
 
         assertDoesNotThrow(() ->
                 mockMvc.perform(get("/polling/status"))
@@ -112,6 +118,30 @@ class PollingControllerTest {
                 new AggregatorProperties.Source(
                         "rick-morty", List.of()
                 )
+        );
+    }
+
+
+    @Test
+    void shouldReturnStoppingStatus() {
+        when(manager.getState())
+                .thenReturn(PollingSessionManager.State.STOPPING);
+
+        when(manager.getTaskCount()).thenReturn(0);
+        when(manager.getActivePolls()).thenReturn(2);
+
+        when(properties.threadCount()).thenReturn(3);
+        when(properties.intervalSeconds()).thenReturn(5L);
+        when(properties.sources()).thenReturn(createSources());
+
+        assertDoesNotThrow(() ->
+                mockMvc.perform(get("/polling/status"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.state").value("STOPPING"))
+                        .andExpect(jsonPath("$.running").value(false))
+                        .andExpect(jsonPath("$.activeTasks").value(0))
+                        .andExpect(jsonPath("$.activePolls").value(2))
+                        .andExpect(jsonPath("$.activeSources.length()").value(3))
         );
     }
 }

@@ -47,27 +47,36 @@ public class PollingController {
 
     @GetMapping("/status")
     public StatusResponse status() {
-        boolean running = manager.isRunning();
+        PollingSessionManager.State state = manager.getState();
 
-        List<String> activeSources = running
-                ? properties.sources().stream()
-                .map(AggregatorProperties.Source::name)
-                .distinct()
-                .toList()
-                : List.of();
+        boolean running =
+                state == PollingSessionManager.State.RUNNING;
+
+        List<String> activeSources =
+                state != PollingSessionManager.State.STOPPED
+                        ? properties.sources().stream()
+                        .map(AggregatorProperties.Source::name)
+                        .distinct()
+                        .toList()
+                        : List.of();
 
         return new StatusResponse(
+                state.name(),
                 running,
                 manager.getTaskCount(),
+                manager.getActivePolls(),
                 activeSources,
                 properties.threadCount(),
                 properties.intervalSeconds()
         );
     }
 
+
     public record StatusResponse(
+            String state,
             boolean running,
             int activeTasks,
+            int activePolls,
             List<String> activeSources,
             int n,
             long t
