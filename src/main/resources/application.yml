@@ -30,3 +30,9 @@ aggregator:
             name: "rick"
         - parameters:
             name: "morty"
+
+logging:
+  file:
+    name: logs/polling.log
+  pattern:
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
