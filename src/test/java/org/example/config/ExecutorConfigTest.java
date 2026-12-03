@@ -12,6 +12,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -85,4 +86,26 @@ class ExecutorConfigTest {
                 () -> config.scheduledExecutorService(0)
         );
     }
+
+
+    @Test
+    void shouldAllowChangingThreadCount() {
+        ExecutorConfig config = new ExecutorConfig();
+
+        ScheduledThreadPoolExecutor executor =
+                config.scheduledExecutorService(3);
+
+        try {
+            assertEquals(3, executor.getCorePoolSize());
+            assertTrue(executor.getRemoveOnCancelPolicy());
+
+            executor.setCorePoolSize(2);
+
+            assertEquals(2, executor.getCorePoolSize());
+
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
 }

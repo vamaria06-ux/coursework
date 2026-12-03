@@ -4,19 +4,26 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 @Configuration
 public class ExecutorConfig {
 
     @Bean(destroyMethod = "shutdown")
-    public ScheduledExecutorService scheduledExecutorService(
+    public ScheduledThreadPoolExecutor scheduledExecutorService(
             @Value("${aggregator.thread-count}") int threadCount) {
-        if (threadCount < 1 ) {
-            throw new IllegalArgumentException("Thread count must be positive");
+
+        if (threadCount < 1) {
+            throw new IllegalArgumentException(
+                    "Thread count must be positive"
+            );
         }
 
-        return Executors.newScheduledThreadPool(threadCount);
+        ScheduledThreadPoolExecutor executor =
+                new ScheduledThreadPoolExecutor(threadCount);
+
+        executor.setRemoveOnCancelPolicy(true);
+
+        return executor;
     }
 }
