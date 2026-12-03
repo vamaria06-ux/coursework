@@ -13,6 +13,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.io.IOException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -22,7 +24,8 @@ class PollingSessionLifecycleTest {
 
     @Test
     void shouldRejectRestartWhilePreviousRequestIsRunning()
-            throws IOException, InterruptedException {
+            throws IOException, InterruptedException,
+            ExecutionException, TimeoutException {
 
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
@@ -106,6 +109,30 @@ class PollingSessionLifecycleTest {
                     manager::start,
                     "Restart must be rejected while old request is active"
             );
+
+
+            release.countDown();
+
+            executor.submit(() -> {}).get(5, TimeUnit.SECONDS);
+
+            assertEquals(
+                    PollingSessionManager.State.STOPPED,
+                    manager.getState()
+            );
+
+            assertEquals(0, manager.getActivePolls());
+
+            manager.start();
+
+            assertEquals(
+                    PollingSessionManager.State.RUNNING,
+                    manager.getState()
+            );
+
+            assertEquals(1, manager.getTaskCount());
+
+            manager.stop();
+
 
         } finally {
             release.countDown();
