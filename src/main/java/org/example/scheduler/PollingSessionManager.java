@@ -8,6 +8,7 @@ import org.example.storage.DataStorage;
 import org.example.storage.StorageCoordinator;
 import org.example.storage.WriteMode;
 import org.springframework.stereotype.Service;
+import org.example.model.DataRecord;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -41,6 +42,7 @@ public class PollingSessionManager {
     private int currentN;
     private long currentT;
     private List<String> currentSources = List.of();
+    private DataStorage lastStorage;
 
     public PollingSessionManager(
             PollingScheduler scheduler,
@@ -162,6 +164,7 @@ public class PollingSessionManager {
 
                 tasks.add(future);
             }
+            lastStorage = targetStorage;
         } catch (RuntimeException e) {
             stop();
             throw e;
@@ -235,5 +238,32 @@ public class PollingSessionManager {
         return state == State.STOPPED
                 ? List.of()
                 : currentSources;
+    }
+
+    public synchronized List<DataRecord> readData(String source)
+            throws IOException {
+
+        DataStorage selectedStorage = lastStorage;
+
+        if (selectedStorage == null) {
+            AggregatorProperties.Storage defaults =
+                    properties.storage();
+
+            selectedStorage = storageConfig.createStorage(
+                    defaults.format(),
+                    defaults.file()
+            );
+        }
+
+        List<DataRecord> records =
+                coordinator.readAll(selectedStorage);
+
+        if (source == null) {
+            return records;
+        }
+
+        return records.stream()
+                .filter(record -> source.equals(record.source()))
+                .toList();
     }
 }

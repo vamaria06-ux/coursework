@@ -7,8 +7,12 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.example.config.PollingSettingsResolver;
 import org.example.model.StartPollingRequest;
+import org.example.model.DataRecord;
+import org.springframework.web.bind.annotation.RequestParam;
 
+import java.io.IOException;
 import java.util.List;
+
 
 @RestController
 @RequestMapping("/polling")
@@ -87,4 +91,5 @@ public class PollingController {
             long t
     ) {
     }
+
 }
