@@ -84,7 +84,8 @@ class PollingSessionLifecycleTest {
         PollingSessionManager manager =
                 new PollingSessionManager(
                         scheduler,
-                        properties
+                        properties,
+                        executor
                 );
 
         try {

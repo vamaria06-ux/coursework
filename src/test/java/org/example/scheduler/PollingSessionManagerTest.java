@@ -11,6 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.function.BooleanSupplier;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import org.example.config.PollingSettingsResolver;
+import org.example.storage.WriteMode;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -21,11 +25,13 @@ class PollingSessionManagerTest {
     private PollingScheduler scheduler;
     private PollingSessionManager manager;
     private List<ScheduledFuture<?>> futures;
+    private ScheduledThreadPoolExecutor executor;
 
     @BeforeEach
     void setUp() {
         scheduler = mock(PollingScheduler.class);
         futures = new ArrayList<>();
+        executor = mock(ScheduledThreadPoolExecutor.class);
 
         for (int i = 0; i < 6; i++) {
             futures.add(mock(ScheduledFuture.class));
@@ -36,7 +42,8 @@ class PollingSessionManagerTest {
 
         manager = new PollingSessionManager(
                 scheduler,
-                properties
+                properties,
+                executor
         );
 
 
@@ -177,5 +184,56 @@ class PollingSessionManagerTest {
 
         verify(futures.get(0)).cancel(false);
         verify(futures.get(1)).cancel(false);
+    }
+
+
+    @Test
+    void shouldUseCustomThreadCountAndInterval() {
+        PollingSettingsResolver.ResolvedSettings settings =
+                new PollingSettingsResolver.ResolvedSettings(
+                        2,
+                        10,
+                        "json",
+                        "data/test.json",
+                        WriteMode.APPEND,
+                        List.of(
+                                new PollRequest(
+                                        "open-meteo",
+                                        Map.of("latitude", "59.93")
+                                )
+                        )
+                );
+
+        ScheduledFuture<?> future =
+                mock(ScheduledFuture.class);
+
+        doReturn(future).when(scheduler).schedule(
+                any(PollRequest.class),
+                eq(10L),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
+        );
+
+        manager.start(settings);
+
+        verify(executor).setCorePoolSize(2);
+
+        verify(scheduler).schedule(
+                any(PollRequest.class),
+                eq(10L),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
+        );
+
+        assertEquals(
+                PollingSessionManager.State.RUNNING,
+                manager.getState()
+        );
+
+        assertEquals(1, manager.getTaskCount());
+
+        manager.stop();
+
+        verify(future).cancel(false);
     }
 }

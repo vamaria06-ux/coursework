@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ScheduledFuture;
+import org.example.config.PollingSettingsResolver.ResolvedSettings;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 @Service
 public class PollingSessionManager {
@@ -19,6 +21,7 @@ public class PollingSessionManager {
 
     private final PollingScheduler scheduler;
     private final AggregatorProperties properties;
+    private final ScheduledThreadPoolExecutor executor;
 
     private final List<ScheduledFuture<?>> tasks =
             new ArrayList<>();
@@ -28,45 +31,80 @@ public class PollingSessionManager {
 
     public PollingSessionManager(
             PollingScheduler scheduler,
-            AggregatorProperties properties) {
+            AggregatorProperties properties,
+            ScheduledThreadPoolExecutor executor) {
 
         this.scheduler = scheduler;
         this.properties = properties;
+        this.executor = executor;
     }
 
+
     public synchronized void start() {
+        List<PollRequest> requests = new ArrayList<>();
+
+        for (AggregatorProperties.Source source : properties.sources()) {
+            for (AggregatorProperties.Request request : source.requests()) {
+                requests.add(new PollRequest(
+                        source.name(),
+                        request.parameters()
+                ));
+            }
+        }
+
+        startRequests(
+                requests,
+                properties.threadCount(),
+                properties.intervalSeconds()
+        );
+    }
+
+    public synchronized void start(ResolvedSettings settings) {
+        if (settings == null) {
+            throw new IllegalArgumentException(
+                    "Polling settings must not be null"
+            );
+        }
+
+        startRequests(
+                settings.requests(),
+                settings.n(),
+                settings.t()
+        );
+    }
+
+    private void startRequests(
+            List<PollRequest> requests,
+            int n,
+            long t) {
+
         if (state != State.STOPPED) {
             throw new IllegalStateException(
                     "Polling is already running"
             );
         }
 
+        if (n < 1 || t < 1 || requests == null || requests.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Invalid polling settings"
+            );
+        }
+
+        executor.setCorePoolSize(n);
+
         state = State.RUNNING;
 
         try {
-            for (AggregatorProperties.Source source
-                    : properties.sources()) {
+            for (PollRequest request : requests) {
+                ScheduledFuture<?> future = scheduler.schedule(
+                        request,
+                        t,
+                        this::beginPoll,
+                        this::finishPoll
+                );
 
-                for (AggregatorProperties.Request request
-                        : source.requests()) {
-
-                    PollRequest pollRequest = new PollRequest(
-                            source.name(),
-                            request.parameters()
-                    );
-
-                    ScheduledFuture<?> future =
-                            scheduler.schedule(
-                                    pollRequest,
-                                    properties.intervalSeconds(),
-                                    this::beginPoll,
-                                    this::finishPoll
-                            );
-
-                    tasks.add(future);
-                }
+                tasks.add(future);
             }
-
         } catch (RuntimeException e) {
             stop();
             throw e;
