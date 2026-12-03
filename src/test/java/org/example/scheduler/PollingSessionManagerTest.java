@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -38,6 +39,7 @@ class PollingSessionManagerTest {
                 properties
         );
 
+
         doReturn(
                 futures.get(0),
                 futures.get(1),
@@ -47,7 +49,9 @@ class PollingSessionManagerTest {
                 futures.get(5)
         ).when(scheduler).schedule(
                 any(PollRequest.class),
-                eq(5L)
+                eq(5L),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
         );
     }
 
@@ -104,7 +108,9 @@ class PollingSessionManagerTest {
 
         verify(scheduler, times(6)).schedule(
                 any(PollRequest.class),
-                eq(5L)
+                eq(5L),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
         );
     }
 
@@ -124,7 +130,9 @@ class PollingSessionManagerTest {
 
         verify(scheduler, times(6)).schedule(
                 any(PollRequest.class),
-                eq(5L)
+                eq(5L),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
         );
     }
 
@@ -145,12 +153,19 @@ class PollingSessionManagerTest {
     void shouldCancelTasksWhenStartFails() {
         reset(scheduler);
 
+
         doReturn(futures.get(0), futures.get(1))
                 .doThrow(new IllegalArgumentException(
                         "Unknown source"
                 ))
                 .when(scheduler)
-                .schedule(any(PollRequest.class), eq(5L));
+                .schedule(
+                        any(PollRequest.class),
+                        eq(5L),
+                        any(BooleanSupplier.class),
+                        any(Runnable.class)
+                );
+
 
         assertThrows(
                 IllegalArgumentException.class,
