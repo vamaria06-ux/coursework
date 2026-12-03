@@ -28,6 +28,9 @@ public class PollingSessionManager {
 
     private State state = State.STOPPED;
     private int activePolls = 0;
+    private int currentN;
+    private long currentT;
+    private List<String> currentSources = List.of();
 
     public PollingSessionManager(
             PollingScheduler scheduler,
@@ -91,6 +94,13 @@ public class PollingSessionManager {
         }
 
         executor.setCorePoolSize(n);
+
+        currentN = n;
+        currentT = t;
+        currentSources = requests.stream()
+                .map(PollRequest::sourceName)
+                .distinct()
+                .toList();
 
         state = State.RUNNING;
 
@@ -161,4 +171,24 @@ public class PollingSessionManager {
     public synchronized int getActivePolls() {
         return activePolls;
     }
+
+
+    public synchronized int getCurrentN() {
+        return state == State.STOPPED
+                ? properties.threadCount()
+                : currentN;
+    }
+
+    public synchronized long getCurrentT() {
+        return state == State.STOPPED
+                ? properties.intervalSeconds()
+                : currentT;
+    }
+
+    public synchronized List<String> getCurrentSources() {
+        return state == State.STOPPED
+                ? List.of()
+                : currentSources;
+    }
+
 }

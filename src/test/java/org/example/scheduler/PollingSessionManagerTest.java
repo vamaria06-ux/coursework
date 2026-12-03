@@ -14,7 +14,6 @@ import java.util.function.BooleanSupplier;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import org.example.config.PollingSettingsResolver;
 import org.example.storage.WriteMode;
-import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
