@@ -9,6 +9,8 @@ import org.example.storage.StorageCoordinator;
 import org.example.storage.WriteMode;
 import org.springframework.stereotype.Service;
 import org.example.model.DataRecord;
+import jakarta.annotation.PreDestroy;
+import java.util.concurrent.TimeUnit;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -266,4 +268,21 @@ public class PollingSessionManager {
                 .filter(record -> source.equals(record.source()))
                 .toList();
     }
+
+    @PreDestroy
+    public void shutdownGracefully() {
+        stop();
+
+        executor.shutdown();
+
+        try {
+            if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
 }

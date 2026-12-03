@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.function.BooleanSupplier;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -324,4 +325,37 @@ class PollingSessionManagerTest {
 
         verify(future).cancel(false);
     }
+
+    @Test
+    void shouldShutdownExecutorGracefully()
+            throws InterruptedException {
+
+        when(executor.awaitTermination(
+                30, TimeUnit.SECONDS
+        )).thenReturn(true);
+
+        manager.start();
+
+        manager.shutdownGracefully();
+
+        assertEquals(
+                PollingSessionManager.State.STOPPED,
+                manager.getState()
+        );
+
+        assertEquals(0, manager.getTaskCount());
+
+        for (ScheduledFuture<?> future : futures) {
+            verify(future).cancel(false);
+        }
+
+        verify(executor).shutdown();
+
+        verify(executor).awaitTermination(
+                30, TimeUnit.SECONDS
+        );
+
+        verify(executor, never()).shutdownNow();
+    }
+
 }
