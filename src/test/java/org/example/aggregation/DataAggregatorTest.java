@@ -3,8 +3,8 @@ package org.example.aggregation;
 import org.example.model.DataRecord;
 import org.example.model.PollRequest;
 import org.example.registry.SourceRegistry;
-import org.example.source.DataSource;
 
+import org.example.source.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
