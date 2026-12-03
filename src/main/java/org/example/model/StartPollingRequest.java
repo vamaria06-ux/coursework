@@ -1,5 +1,5 @@
 
-package org.example.controller;
+package org.example.model;
 
 import java.util.List;
 import java.util.Map;

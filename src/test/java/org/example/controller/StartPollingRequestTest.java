@@ -2,6 +2,7 @@
 package org.example.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.model.StartPollingRequest;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
