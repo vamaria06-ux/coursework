@@ -14,17 +14,33 @@ import java.util.Locale;
 @Configuration
 public class StorageConfig {
 
+    private final ObjectMapper objectMapper;
+
+    public StorageConfig(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
     @Bean
     public DataStorage dataStorage(
             @Value("${aggregator.storage.format}") String format,
-            @Value("${aggregator.storage.file}") String file,
-            ObjectMapper objectMapper) {
+            @Value("${aggregator.storage.file}") String file) {
+
+        return createStorage(format, file);
+    }
+
+    public DataStorage createStorage(String format, String file) {
+        if (format == null || file == null || file.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Invalid storage configuration"
+            );
+        }
+
         Path path = Path.of(file);
 
-        return switch (format.toLowerCase()) {
+        return switch (format.toLowerCase(Locale.ROOT)) {
             case "json" -> new JsonStorage(path, objectMapper);
             case "csv" -> new CsvStorage(path);
-            default ->  throw new IllegalArgumentException(
+            default -> throw new IllegalArgumentException(
                     "Unsupported storage format: " + format
             );
         };
