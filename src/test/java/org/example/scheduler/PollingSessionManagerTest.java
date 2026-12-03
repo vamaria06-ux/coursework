@@ -1,19 +1,23 @@
-
 package org.example.scheduler;
 
 import org.example.config.AggregatorProperties;
+import org.example.config.PollingSettingsResolver;
+import org.example.config.StorageConfig;
 import org.example.model.PollRequest;
+import org.example.storage.DataStorage;
+import org.example.storage.StorageCoordinator;
+import org.example.storage.WriteMode;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
-import java.util.function.BooleanSupplier;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
-import org.example.config.PollingSettingsResolver;
-import org.example.storage.WriteMode;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -25,26 +29,38 @@ class PollingSessionManagerTest {
     private PollingSessionManager manager;
     private List<ScheduledFuture<?>> futures;
     private ScheduledThreadPoolExecutor executor;
+    private StorageConfig storageConfig;
+    private StorageCoordinator coordinator;
+    private DataStorage sessionStorage;
 
     @BeforeEach
     void setUp() {
         scheduler = mock(PollingScheduler.class);
-        futures = new ArrayList<>();
         executor = mock(ScheduledThreadPoolExecutor.class);
+        storageConfig = mock(StorageConfig.class);
+        coordinator = mock(StorageCoordinator.class);
+        sessionStorage = mock(DataStorage.class);
+
+        futures = new ArrayList<>();
 
         for (int i = 0; i < 6; i++) {
             futures.add(mock(ScheduledFuture.class));
         }
 
-        AggregatorProperties properties =
-                createProperties();
+        when(storageConfig.createStorage(
+                anyString(),
+                anyString()
+        )).thenReturn(sessionStorage);
+
+        AggregatorProperties properties = createProperties();
 
         manager = new PollingSessionManager(
                 scheduler,
                 properties,
-                executor
+                executor,
+                storageConfig,
+                coordinator
         );
-
 
         doReturn(
                 futures.get(0),
@@ -56,6 +72,7 @@ class PollingSessionManagerTest {
         ).when(scheduler).schedule(
                 any(PollRequest.class),
                 eq(5L),
+                eq(sessionStorage),
                 any(BooleanSupplier.class),
                 any(Runnable.class)
         );
@@ -110,11 +127,18 @@ class PollingSessionManagerTest {
         manager.start();
 
         assertTrue(manager.isRunning());
+        assertEquals(
+                PollingSessionManager.State.RUNNING,
+                manager.getState()
+        );
         assertEquals(6, manager.getTaskCount());
+
+        verify(executor).setCorePoolSize(3);
 
         verify(scheduler, times(6)).schedule(
                 any(PollRequest.class),
                 eq(5L),
+                eq(sessionStorage),
                 any(BooleanSupplier.class),
                 any(Runnable.class)
         );
@@ -137,6 +161,7 @@ class PollingSessionManagerTest {
         verify(scheduler, times(6)).schedule(
                 any(PollRequest.class),
                 eq(5L),
+                eq(sessionStorage),
                 any(BooleanSupplier.class),
                 any(Runnable.class)
         );
@@ -148,6 +173,10 @@ class PollingSessionManagerTest {
         manager.stop();
 
         assertFalse(manager.isRunning());
+        assertEquals(
+                PollingSessionManager.State.STOPPED,
+                manager.getState()
+        );
         assertEquals(0, manager.getTaskCount());
 
         for (ScheduledFuture<?> future : futures) {
@@ -159,7 +188,6 @@ class PollingSessionManagerTest {
     void shouldCancelTasksWhenStartFails() {
         reset(scheduler);
 
-
         doReturn(futures.get(0), futures.get(1))
                 .doThrow(new IllegalArgumentException(
                         "Unknown source"
@@ -168,10 +196,10 @@ class PollingSessionManagerTest {
                 .schedule(
                         any(PollRequest.class),
                         eq(5L),
+                        eq(sessionStorage),
                         any(BooleanSupplier.class),
                         any(Runnable.class)
                 );
-
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -179,12 +207,15 @@ class PollingSessionManagerTest {
         );
 
         assertFalse(manager.isRunning());
+        assertEquals(
+                PollingSessionManager.State.STOPPED,
+                manager.getState()
+        );
         assertEquals(0, manager.getTaskCount());
 
         verify(futures.get(0)).cancel(false);
         verify(futures.get(1)).cancel(false);
     }
-
 
     @Test
     void shouldUseCustomThreadCountAndInterval() {
@@ -209,6 +240,7 @@ class PollingSessionManagerTest {
         doReturn(future).when(scheduler).schedule(
                 any(PollRequest.class),
                 eq(10L),
+                eq(sessionStorage),
                 any(BooleanSupplier.class),
                 any(Runnable.class)
         );
@@ -220,6 +252,7 @@ class PollingSessionManagerTest {
         verify(scheduler).schedule(
                 any(PollRequest.class),
                 eq(10L),
+                eq(sessionStorage),
                 any(BooleanSupplier.class),
                 any(Runnable.class)
         );
@@ -229,7 +262,63 @@ class PollingSessionManagerTest {
                 manager.getState()
         );
 
+        assertEquals(2, manager.getCurrentN());
+        assertEquals(10L, manager.getCurrentT());
         assertEquals(1, manager.getTaskCount());
+
+        manager.stop();
+
+        verify(future).cancel(false);
+    }
+
+    @Test
+    void shouldOverwriteStorageOnlyOnce() throws IOException {
+        PollingSettingsResolver.ResolvedSettings settings =
+                new PollingSettingsResolver.ResolvedSettings(
+                        2,
+                        10,
+                        "csv",
+                        "data/custom.csv",
+                        WriteMode.OVERWRITE,
+                        List.of(
+                                new PollRequest(
+                                        "open-meteo",
+                                        Map.of("latitude", "59.93")
+                                )
+                        )
+                );
+
+        ScheduledFuture<?> future =
+                mock(ScheduledFuture.class);
+
+        doReturn(future).when(scheduler).schedule(
+                any(PollRequest.class),
+                eq(10L),
+                eq(sessionStorage),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
+        );
+
+        manager.start(settings);
+
+        verify(storageConfig).createStorage(
+                "csv",
+                "data/custom.csv"
+        );
+
+        verify(coordinator, times(1)).save(
+                sessionStorage,
+                List.of(),
+                WriteMode.OVERWRITE
+        );
+
+        verify(scheduler).schedule(
+                any(PollRequest.class),
+                eq(10L),
+                eq(sessionStorage),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
+        );
 
         manager.stop();
 

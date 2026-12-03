@@ -1,13 +1,20 @@
 package org.example.scheduler;
 
 import org.example.config.AggregatorProperties;
+import org.example.config.PollingSettingsResolver.ResolvedSettings;
+import org.example.config.StorageConfig;
 import org.example.model.PollRequest;
+import org.example.storage.DataStorage;
+import org.example.storage.StorageCoordinator;
+import org.example.storage.WriteMode;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ScheduledFuture;
-import org.example.config.PollingSettingsResolver.ResolvedSettings;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 
 @Service
@@ -22,12 +29,15 @@ public class PollingSessionManager {
     private final PollingScheduler scheduler;
     private final AggregatorProperties properties;
     private final ScheduledThreadPoolExecutor executor;
+    private final StorageConfig storageConfig;
+    private final StorageCoordinator coordinator;
 
     private final List<ScheduledFuture<?>> tasks =
             new ArrayList<>();
 
     private State state = State.STOPPED;
     private int activePolls = 0;
+
     private int currentN;
     private long currentT;
     private List<String> currentSources = List.of();
@@ -35,13 +45,16 @@ public class PollingSessionManager {
     public PollingSessionManager(
             PollingScheduler scheduler,
             AggregatorProperties properties,
-            ScheduledThreadPoolExecutor executor) {
+            ScheduledThreadPoolExecutor executor,
+            StorageConfig storageConfig,
+            StorageCoordinator coordinator) {
 
         this.scheduler = scheduler;
         this.properties = properties;
         this.executor = executor;
+        this.storageConfig = storageConfig;
+        this.coordinator = coordinator;
     }
-
 
     public synchronized void start() {
         List<PollRequest> requests = new ArrayList<>();
@@ -55,10 +68,19 @@ public class PollingSessionManager {
             }
         }
 
+        AggregatorProperties.Storage defaults = properties.storage();
+
+        WriteMode mode = WriteMode.valueOf(
+                defaults.mode().toUpperCase(Locale.ROOT)
+        );
+
         startRequests(
                 requests,
                 properties.threadCount(),
-                properties.intervalSeconds()
+                properties.intervalSeconds(),
+                defaults.format(),
+                defaults.file(),
+                mode
         );
     }
 
@@ -72,14 +94,20 @@ public class PollingSessionManager {
         startRequests(
                 settings.requests(),
                 settings.n(),
-                settings.t()
+                settings.t(),
+                settings.format(),
+                settings.file(),
+                settings.mode()
         );
     }
 
     private void startRequests(
             List<PollRequest> requests,
             int n,
-            long t) {
+            long t,
+            String format,
+            String file,
+            WriteMode mode) {
 
         if (state != State.STOPPED) {
             throw new IllegalStateException(
@@ -87,10 +115,28 @@ public class PollingSessionManager {
             );
         }
 
-        if (n < 1 || t < 1 || requests == null || requests.isEmpty()) {
+        if (n < 1 || t < 1 || requests == null ||
+                requests.isEmpty() || mode == null) {
             throw new IllegalArgumentException(
                     "Invalid polling settings"
             );
+        }
+
+        DataStorage targetStorage =
+                storageConfig.createStorage(format, file);
+
+        if (mode == WriteMode.OVERWRITE) {
+            try {
+                coordinator.save(
+                        targetStorage,
+                        List.of(),
+                        WriteMode.OVERWRITE
+                );
+            } catch (IOException e) {
+                throw new UncheckedIOException(
+                        "Failed to initialize storage", e
+                );
+            }
         }
 
         executor.setCorePoolSize(n);
@@ -109,6 +155,7 @@ public class PollingSessionManager {
                 ScheduledFuture<?> future = scheduler.schedule(
                         request,
                         t,
+                        targetStorage,
                         this::beginPoll,
                         this::finishPoll
                 );
@@ -172,7 +219,6 @@ public class PollingSessionManager {
         return activePolls;
     }
 
-
     public synchronized int getCurrentN() {
         return state == State.STOPPED
                 ? properties.threadCount()
@@ -190,5 +236,4 @@ public class PollingSessionManager {
                 ? List.of()
                 : currentSources;
     }
-
 }

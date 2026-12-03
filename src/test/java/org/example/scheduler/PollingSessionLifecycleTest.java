@@ -1,6 +1,7 @@
 package org.example.scheduler;
 
 import org.example.config.AggregatorProperties;
+import org.example.config.StorageConfig;
 import org.example.registry.SourceRegistry;
 import org.example.source.DataSource;
 import org.example.storage.DataStorage;
@@ -34,6 +35,10 @@ class PollingSessionLifecycleTest {
         DataStorage storage = mock(DataStorage.class);
         StorageCoordinator coordinator =
                 mock(StorageCoordinator.class);
+        StorageConfig storageConfig = mock(StorageConfig.class);
+
+        when(storageConfig.createStorage(anyString(), anyString()))
+                .thenReturn(storage);
 
         when(source.getName()).thenReturn("open-meteo");
 
@@ -85,7 +90,9 @@ class PollingSessionLifecycleTest {
                 new PollingSessionManager(
                         scheduler,
                         properties,
-                        executor
+                        executor,
+                        storageConfig,
+                        coordinator
                 );
 
         try {
