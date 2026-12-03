@@ -54,9 +54,26 @@ public class PollingScheduler {
         );
     }
 
+
     public ScheduledFuture<?> schedule(
             PollRequest request,
             long intervalSeconds,
+            BooleanSupplier beforePoll,
+            Runnable afterPoll) {
+
+        return schedule(
+                request,
+                intervalSeconds,
+                storage,
+                beforePoll,
+                afterPoll
+        );
+    }
+
+    public ScheduledFuture<?> schedule(
+            PollRequest request,
+            long intervalSeconds,
+            DataStorage targetStorage,
             BooleanSupplier beforePoll,
             Runnable afterPoll) {
 
@@ -66,6 +83,7 @@ public class PollingScheduler {
             );
         }
 
+        Objects.requireNonNull(targetStorage);
         Objects.requireNonNull(beforePoll);
         Objects.requireNonNull(afterPoll);
 
@@ -78,7 +96,7 @@ public class PollingScheduler {
             }
 
             try {
-                poll(source, request);
+                poll(source, request, targetStorage);
             } finally {
                 afterPoll.run();
             }
@@ -92,7 +110,11 @@ public class PollingScheduler {
         );
     }
 
-    private void poll(DataSource source, PollRequest request) {
+
+    private void poll(
+            DataSource source,
+            PollRequest request,
+            DataStorage targetStorage) {
         String result = "ERROR";
 
         logger.info(
@@ -106,7 +128,7 @@ public class PollingScheduler {
                     source.fetch(request.parameters());
 
             storageCoordinator.save(
-                    storage,
+                    targetStorage,
                     records,
                     WriteMode.APPEND
             );

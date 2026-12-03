@@ -120,4 +120,51 @@ class PollingSchedulerTest {
 
         verifyNoInteractions(executor, registry);
     }
+
+    @Test
+    void shouldSaveToSessionStorage()
+            throws IOException, InterruptedException {
+
+        DataStorage sessionStorage =
+                mock(DataStorage.class);
+
+        DataRecord record =
+                mock(DataRecord.class);
+
+        when(source.fetch(request.parameters()))
+                .thenReturn(List.of(record));
+
+        scheduler.schedule(
+                request,
+                10,
+                sessionStorage,
+                () -> true,
+                () -> {}
+        );
+
+        ArgumentCaptor<Runnable> captor =
+                ArgumentCaptor.forClass(Runnable.class);
+
+        verify(executor).scheduleWithFixedDelay(
+                captor.capture(),
+                eq(0L),
+                eq(10L),
+                eq(TimeUnit.SECONDS)
+        );
+
+        captor.getValue().run();
+
+        verify(coordinator).save(
+                sessionStorage,
+                List.of(record),
+                WriteMode.APPEND
+        );
+
+        verify(coordinator, never()).save(
+                eq(storage),
+                anyList(),
+                any(WriteMode.class)
+        );
+    }
+
 }
