@@ -153,11 +153,14 @@ public class PollingSettingsResolver {
                 : sources.entrySet()) {
 
             for (Map<String, String> parameters : entry.getValue()) {
+                validateParameters(entry.getKey(), parameters);
+
                 requests.add(
                         new PollRequest(entry.getKey(), parameters)
                 );
             }
         }
+
 
         return new ResolvedSettings(
                 n,
@@ -168,4 +171,40 @@ public class PollingSettingsResolver {
                 List.copyOf(requests)
         );
     }
+
+    private void validateParameters(
+            String source,
+            Map<String, String> parameters) {
+
+        switch (source) {
+            case "open-meteo" -> {
+                requireParameter(parameters, "latitude");
+                requireParameter(parameters, "longitude");
+            }
+            case "open-library" ->
+                    requireParameter(parameters, "q");
+
+            case "rick-morty" ->
+                    requireParameter(parameters, "name");
+
+            default -> throw new IllegalArgumentException(
+                    "Unknown source: " + source
+            );
+        }
+    }
+
+    private void requireParameter(
+            Map<String, String> parameters,
+            String name) {
+
+        if (parameters == null ||
+                parameters.get(name) == null ||
+                parameters.get(name).isBlank()) {
+
+            throw new IllegalArgumentException(
+                    "Required parameter is missing: " + name
+            );
+        }
+    }
+
 }

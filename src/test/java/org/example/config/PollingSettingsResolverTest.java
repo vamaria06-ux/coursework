@@ -28,15 +28,25 @@ class PollingSettingsResolverTest {
                                 "append"
                         ),
                         List.of(
+
                                 new AggregatorProperties.Source(
                                         "open-meteo",
                                         List.of(
-                                                defaultRequest(
-                                                        "latitude", "59.93"),
-                                                defaultRequest(
-                                                        "latitude", "55.75")
+                                                new AggregatorProperties.Request(
+                                                        Map.of(
+                                                                "latitude", "59.93",
+                                                                "longitude", "30.31"
+                                                        )
+                                                ),
+                                                new AggregatorProperties.Request(
+                                                        Map.of(
+                                                                "latitude", "55.75",
+                                                                "longitude", "37.62"
+                                                        )
+                                                )
                                         )
                                 ),
+
                                 new AggregatorProperties.Source(
                                         "open-library",
                                         List.of(
@@ -213,6 +223,58 @@ class PollingSettingsResolverTest {
         StartPollingRequest input = request(
                 null, null, null, null, null,
                 List.of(source)
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> resolver.resolve(input)
+        );
+    }
+
+    @Test
+    void shouldRejectWeatherWithoutLongitude() {
+        assertInvalidSourceParameters(
+                "open-meteo",
+                Map.of("latitude", "59.93")
+        );
+    }
+
+    @Test
+    void shouldRejectBookWithoutQuery() {
+        assertInvalidSourceParameters(
+                "open-library",
+                Map.of("wrong", "value")
+        );
+    }
+
+    @Test
+    void shouldRejectCharacterWithoutName() {
+        assertInvalidSourceParameters(
+                "rick-morty",
+                Map.of("status", "Alive")
+        );
+    }
+
+    private void assertInvalidSourceParameters(
+            String sourceName,
+            Map<String, String> parameters) {
+
+        StartPollingRequest input = new StartPollingRequest(
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(
+                        new StartPollingRequest.SourceRequest(
+                                sourceName,
+                                List.of(
+                                        new StartPollingRequest.ParameterRequest(
+                                                parameters
+                                        )
+                                )
+                        )
+                )
         );
 
         assertThrows(
