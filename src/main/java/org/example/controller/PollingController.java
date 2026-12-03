@@ -1,6 +1,5 @@
 package org.example.controller;
 
-import org.example.config.AggregatorProperties;
 import org.example.scheduler.PollingSessionManager;
 
 import org.springframework.http.HttpStatus;
@@ -16,18 +15,18 @@ import java.util.List;
 public class PollingController {
 
     private final PollingSessionManager manager;
-    private final AggregatorProperties properties;
     private final PollingSettingsResolver resolver;
+
 
     public PollingController(
             PollingSessionManager manager,
-            AggregatorProperties properties,
             PollingSettingsResolver resolver) {
 
         this.manager = manager;
-        this.properties = properties;
         this.resolver = resolver;
     }
+
+
 
     @PostMapping("/start")
     public StatusResponse start(
@@ -36,18 +35,6 @@ public class PollingController {
         try {
             PollingSettingsResolver.ResolvedSettings settings =
                     resolver.resolve(request);
-
-            if (!settings.format().equalsIgnoreCase(
-                    properties.storage().format())
-                    || !settings.file().equals(
-                    properties.storage().file())
-                    || !settings.mode().name().equalsIgnoreCase(
-                    properties.storage().mode())) {
-
-                throw new IllegalArgumentException(
-                        "Custom storage settings are not supported yet"
-                );
-            }
 
             manager.start(settings);
 
@@ -74,7 +61,6 @@ public class PollingController {
         manager.stop();
         return status();
     }
-
 
     @GetMapping("/status")
     public StatusResponse status() {

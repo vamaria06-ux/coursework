@@ -3,6 +3,7 @@ package org.example.controller;
 import org.example.config.AggregatorProperties;
 import org.example.config.PollingSettingsResolver;
 import org.example.model.PollRequest;
+import org.example.model.StartPollingRequest;
 import org.example.scheduler.PollingSessionManager;
 import org.example.storage.WriteMode;
 
@@ -30,9 +31,6 @@ class PollingControllerTest {
     private PollingSessionManager manager;
 
     @MockitoBean
-    private AggregatorProperties properties;
-
-    @MockitoBean
     private PollingSettingsResolver resolver;
 
     private PollingSettingsResolver.ResolvedSettings createSettings() {
@@ -51,23 +49,14 @@ class PollingControllerTest {
         );
     }
 
-    private void mockDefaultStorage() {
-        when(properties.storage()).thenReturn(
-                new AggregatorProperties.Storage(
-                        "json",
-                        "data/polling-results.json",
-                        "append"
-                )
-        );
-    }
-
     @Test
     void shouldStartPolling() {
         PollingSettingsResolver.ResolvedSettings settings =
                 createSettings();
 
-        when(resolver.resolve(null)).thenReturn(settings);
-        mockDefaultStorage();
+        when(resolver.resolve(
+                nullable(StartPollingRequest.class)
+        )).thenReturn(settings);
 
         when(manager.getState())
                 .thenReturn(PollingSessionManager.State.RUNNING);
@@ -96,8 +85,9 @@ class PollingControllerTest {
         PollingSettingsResolver.ResolvedSettings settings =
                 createSettings();
 
-        when(resolver.resolve(null)).thenReturn(settings);
-        mockDefaultStorage();
+        when(resolver.resolve(
+                nullable(StartPollingRequest.class)
+        )).thenReturn(settings);
 
         doThrow(new IllegalStateException(
                 "Polling is already running"
@@ -109,6 +99,7 @@ class PollingControllerTest {
         );
 
         verify(manager).start(settings);
+        verify(manager, never()).getState();
     }
 
     @Test
@@ -217,4 +208,56 @@ class PollingControllerTest {
                 any(PollingSettingsResolver.ResolvedSettings.class)
         );
     }
+
+    @Test
+    void shouldAcceptCustomCsvStorage() {
+        PollingSettingsResolver.ResolvedSettings settings =
+                new PollingSettingsResolver.ResolvedSettings(
+                        2,
+                        10,
+                        "csv",
+                        "data/custom.csv",
+                        WriteMode.OVERWRITE,
+                        List.of(
+                                new PollRequest(
+                                        "open-meteo",
+                                        Map.of("latitude", "59.93")
+                                )
+                        )
+                );
+
+        when(resolver.resolve(
+                any(StartPollingRequest.class)
+        )).thenReturn(settings);
+
+        when(manager.getState())
+                .thenReturn(PollingSessionManager.State.RUNNING);
+
+        when(manager.getCurrentN()).thenReturn(2);
+        when(manager.getCurrentT()).thenReturn(10L);
+        when(manager.getCurrentSources())
+                .thenReturn(List.of("open-meteo"));
+
+        assertDoesNotThrow(() ->
+                mockMvc.perform(
+                                post("/polling/start")
+                                        .contentType("application/json")
+                                        .content("""
+                                    {
+                                      "n": 2,
+                                      "t": 10,
+                                      "format": "csv",
+                                      "file": "data/custom.csv",
+                                      "mode": "overwrite"
+                                    }
+                                    """)
+                        )
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.n").value(2))
+                        .andExpect(jsonPath("$.t").value(10))
+        );
+
+        verify(manager).start(settings);
+    }
+
 }
