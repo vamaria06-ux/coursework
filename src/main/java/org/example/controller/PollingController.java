@@ -7,10 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.example.config.PollingSettingsResolver;
 import org.example.model.StartPollingRequest;
-import org.example.model.DataRecord;
-import org.springframework.web.bind.annotation.RequestParam;
 
-import java.io.IOException;
 import java.util.List;
 
 
@@ -35,7 +32,6 @@ public class PollingController {
     @PostMapping("/start")
     public StatusResponse start(
             @RequestBody(required = false) StartPollingRequest request) {
-
         try {
             PollingSettingsResolver.ResolvedSettings settings =
                     resolver.resolve(request);

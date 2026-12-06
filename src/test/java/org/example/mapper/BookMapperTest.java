@@ -38,7 +38,7 @@ class BookMapperTest {
 
         assertEquals(1, result.size());
 
-        DataRecord record = result.get(0);
+        DataRecord record = result.getFirst();
 
         assertEquals("open-library", record.source());
         assertEquals(
@@ -69,7 +69,7 @@ class BookMapperTest {
 
         assertEquals(1, result.size());
 
-        DataRecord record = result.get(0);
+        DataRecord record = result.getFirst();
 
         assertEquals(
                 "Unknown - Unknown",

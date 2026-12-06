@@ -43,7 +43,7 @@ class CharacterMapperTest {
 
         assertEquals(1, result.size());
 
-        DataRecord record = result.get(0);
+        DataRecord record = result.getFirst();
 
         assertEquals("rick-morty", record.source());
         assertEquals("Rick Sanchez", record.name());

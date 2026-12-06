@@ -63,13 +63,13 @@ class StartPollingRequestTest {
 
         assertEquals(
                 "open-library",
-                request.sources().get(0).name()
+                request.sources().getFirst().name()
         );
 
         assertEquals(
                 "the hobbit",
-                request.sources().get(0)
-                        .requests().get(0)
+                request.sources().getFirst()
+                        .requests().getFirst()
                         .parameters().get("q")
         );
     }

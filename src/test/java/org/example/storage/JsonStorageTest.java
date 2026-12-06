@@ -72,7 +72,7 @@ class JsonStorageTest {
         List<DataRecord> records = storage.readAll();
 
         assertEquals(1, records.size());
-        assertEquals("humidity", records.get(0).name());
+        assertEquals("humidity", records.getFirst().name());
     }
 
     @Test
@@ -118,7 +118,7 @@ class JsonStorageTest {
                 storage.readBySource("open-meteo");
 
         assertEquals(1, result.size());
-        assertEquals("temperature", result.get(0).name());
+        assertEquals("temperature", result.getFirst().name());
     }
 
     @Test

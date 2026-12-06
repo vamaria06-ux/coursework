@@ -34,7 +34,7 @@ public class PollingSettingsResolver {
     public ResolvedSettings resolve(StartPollingRequest request) {
         if (request == null) {
             request = new StartPollingRequest(
-                    null, null, null, null, null, null
+                    null, null, null, null, null, null, null
             );
         }
 
@@ -58,7 +58,7 @@ public class PollingSettingsResolver {
                 ? request.mode()
                 : defaults.storage().mode();
 
-        if (n < 1 || t < 1) {
+        if (n < 1 || t < 0) {
             throw new IllegalArgumentException(
                     "n and t must be positive"
             );
@@ -145,6 +145,20 @@ public class PollingSettingsResolver {
 
                 sources.put(source.name(), parameters);
             }
+        }
+
+        if (request.apis() != null) {
+            List<String> apis = request.apis();
+
+            if (apis.isEmpty()
+                    || apis.stream().anyMatch(
+                    api -> api == null || !sources.containsKey(api))) {
+                throw new IllegalArgumentException(
+                        "Invalid API selection"
+                );
+            }
+
+            sources.keySet().retainAll(apis);
         }
 
         List<PollRequest> requests = new ArrayList<>();

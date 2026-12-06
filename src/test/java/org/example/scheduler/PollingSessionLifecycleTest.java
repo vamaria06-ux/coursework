@@ -42,7 +42,7 @@ class PollingSessionLifecycleTest {
 
         when(source.getName()).thenReturn("open-meteo");
 
-        when(source.fetch(anyMap())).thenAnswer(invocation -> {
+        when(source.fetch(anyMap())).thenAnswer(_ -> {
             started.countDown();
             release.await();
             return List.of();

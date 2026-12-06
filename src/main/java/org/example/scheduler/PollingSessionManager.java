@@ -119,7 +119,7 @@ public class PollingSessionManager {
             );
         }
 
-        if (n < 1 || t < 1 || requests == null ||
+        if (n < 1 || t < 0 || requests == null ||
                 requests.isEmpty() || mode == null) {
             throw new IllegalArgumentException(
                     "Invalid polling settings"
@@ -155,7 +155,11 @@ public class PollingSessionManager {
         state = State.RUNNING;
 
         try {
-            for (PollRequest request : requests) {
+            List<PollRequest> uniqueRequests = t == 0
+                    ? requests
+                    : requests.stream().distinct().toList();
+
+            for (PollRequest request : uniqueRequests) {
                 ScheduledFuture<?> future = scheduler.schedule(
                         request,
                         t,

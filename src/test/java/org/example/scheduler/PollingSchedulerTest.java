@@ -115,7 +115,7 @@ class PollingSchedulerTest {
     void shouldRejectInvalidInterval() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> scheduler.schedule(request, 0)
+                () -> scheduler.schedule(request, -1)
         );
 
         verifyNoInteractions(executor, registry);

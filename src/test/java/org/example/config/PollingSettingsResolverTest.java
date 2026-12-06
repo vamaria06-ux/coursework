@@ -161,7 +161,7 @@ class PollingSettingsResolverTest {
         assertEquals(1, bookRequests.size());
         assertEquals(
                 "dune",
-                bookRequests.get(0).parameters().get("q")
+                bookRequests.getFirst().parameters().get("q")
         );
 
         assertEquals(5, settings.requests().size());
@@ -170,7 +170,7 @@ class PollingSettingsResolverTest {
     @Test
     void shouldRejectInvalidThreadCount() {
         StartPollingRequest input = request(
-                0, null, null, null, null, null
+                -1, null, null, null, null, null
         );
 
         assertThrows(
@@ -182,7 +182,7 @@ class PollingSettingsResolverTest {
     @Test
     void shouldRejectInvalidInterval() {
         StartPollingRequest input = request(
-                null, 0L, null, null, null, null
+                null, -1L, null, null, null, null
         );
 
         assertThrows(
@@ -281,5 +281,96 @@ class PollingSettingsResolverTest {
                 IllegalArgumentException.class,
                 () -> resolver.resolve(input)
         );
+    }
+
+    @Test
+    void shouldSelectOneApi() {
+        StartPollingRequest input = new StartPollingRequest(
+                null, null, null, null, null, null,
+                List.of("open-meteo")
+        );
+
+        var settings = resolver.resolve(input);
+
+        assertEquals(2, settings.requests().size());
+
+        assertTrue(settings.requests().stream()
+                .allMatch(r -> r.sourceName().equals("open-meteo")));
+    }
+
+    @Test
+    void shouldSelectMultipleApis() {
+        StartPollingRequest input = new StartPollingRequest(
+                null, null, null, null, null, null,
+                List.of("open-meteo", "open-library")
+        );
+
+        var settings = resolver.resolve(input);
+
+        assertEquals(4, settings.requests().size());
+
+        assertTrue(settings.requests().stream()
+                .noneMatch(r -> r.sourceName().equals("rick-morty")));
+    }
+
+    @Test
+    void shouldRejectUnknownApiSelection() {
+        StartPollingRequest input = new StartPollingRequest(
+                null, null, null, null, null, null,
+                List.of("unknown-api")
+        );
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> resolver.resolve(input)
+        );
+    }
+
+    @Test
+    void shouldUseAllApisWhenSelectionIsNull() {
+        StartPollingRequest input = new StartPollingRequest(
+                null, null, null, null, null, null,
+                null
+        );
+
+        var settings = resolver.resolve(input);
+
+        assertEquals(6, settings.requests().size());
+
+        assertEquals(3, settings.requests().stream()
+                .map(PollRequest::sourceName)
+                .distinct()
+                .count());
+    }
+
+    @Test
+    void shouldUseCustomCoordinatesForSelectedApi() {
+        StartPollingRequest.SourceRequest source =
+                new StartPollingRequest.SourceRequest(
+                        "open-meteo",
+                        List.of(
+                                new StartPollingRequest.ParameterRequest(
+                                        Map.of(
+                                                "latitude", "55.75",
+                                                "longitude", "37.62"
+                                        )
+                                )
+                        )
+                );
+
+        StartPollingRequest input = new StartPollingRequest(
+                null, null, null, null, null,
+                List.of(source),
+                List.of("open-meteo")
+        );
+
+        var settings = resolver.resolve(input);
+
+        assertEquals(1, settings.requests().size());
+        assertEquals("open-meteo",
+                settings.requests().getFirst().sourceName());
+        assertEquals("55.75",
+                settings.requests().getFirst()
+                        .parameters().get("latitude"));
     }
 }

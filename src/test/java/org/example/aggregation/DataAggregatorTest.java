@@ -58,7 +58,7 @@ class DataAggregatorTest {
                 aggregator.aggregate(List.of(request));
 
         assertEquals(1, result.size());
-        assertEquals(record, result.get(0));
+        assertEquals(record, result.getFirst());
 
         verify(registry).getSource("open-meteo");
         verify(source).fetch(request.parameters());

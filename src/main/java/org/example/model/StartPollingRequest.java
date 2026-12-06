@@ -10,8 +10,16 @@ public record StartPollingRequest(
         String format,
         String file,
         String mode,
-        List<SourceRequest> sources
+        List<SourceRequest> sources,
+        List<String> apis
 ) {
+    public StartPollingRequest(
+            Integer n, Long t, String format,
+            String file, String mode,
+            List<SourceRequest> sources
+    ) {
+        this(n, t, format, file, mode, sources, null);
+    }
 
     public record SourceRequest(
             String name,

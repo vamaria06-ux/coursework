@@ -1,6 +1,5 @@
 package org.example.controller;
 
-import org.example.config.AggregatorProperties;
 import org.example.config.PollingSettingsResolver;
 import org.example.model.PollRequest;
 import org.example.model.StartPollingRequest;

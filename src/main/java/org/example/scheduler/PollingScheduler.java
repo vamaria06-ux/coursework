@@ -42,26 +42,27 @@ public class PollingScheduler {
         this.storageCoordinator = storageCoordinator;
     }
 
-    public ScheduledFuture<?> schedule(
+    public void schedule(
             PollRequest request,
             long intervalSeconds) {
 
-        return schedule(
+        schedule(
                 request,
                 intervalSeconds,
                 () -> true,
-                () -> {}
+                () -> {
+                }
         );
     }
 
 
-    public ScheduledFuture<?> schedule(
+    public void schedule(
             PollRequest request,
             long intervalSeconds,
             BooleanSupplier beforePoll,
             Runnable afterPoll) {
 
-        return schedule(
+        schedule(
                 request,
                 intervalSeconds,
                 storage,
@@ -77,7 +78,7 @@ public class PollingScheduler {
             BooleanSupplier beforePoll,
             Runnable afterPoll) {
 
-        if (intervalSeconds < 1) {
+        if (intervalSeconds < 0) {
             throw new IllegalArgumentException(
                     "Interval must be positive"
             );
@@ -105,8 +106,10 @@ public class PollingScheduler {
         return executor.scheduleWithFixedDelay(
                 task,
                 0,
-                intervalSeconds,
-                TimeUnit.SECONDS
+                intervalSeconds == 0 ? 1 : intervalSeconds,
+                intervalSeconds == 0
+                        ? TimeUnit.NANOSECONDS
+                        : TimeUnit.SECONDS
         );
     }
 

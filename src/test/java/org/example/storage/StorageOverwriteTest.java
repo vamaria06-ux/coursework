@@ -62,7 +62,7 @@ class StorageOverwriteTest {
         assertEquals(1, result.size());
         assertEquals(
                 "open-library",
-                result.get(0).source()
+                result.getFirst().source()
         );
 
         // Старой записи больше быть не должно.

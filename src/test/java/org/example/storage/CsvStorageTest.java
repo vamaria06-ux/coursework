@@ -67,7 +67,7 @@ class CsvStorageTest {
         List<DataRecord> records = storage.readAll();
 
         assertEquals(1, records.size());
-        assertEquals("humidity", records.get(0).name());
+        assertEquals("humidity", records.getFirst().name());
     }
 
     @Test
@@ -78,8 +78,10 @@ class CsvStorageTest {
 
         Files.writeString(
                 file,
-                "wrong,name,value,unit,timestamp\n"
-                        + "open-meteo,temperature,10,C,2026-12-01\n"
+                """
+                        wrong,name,value,unit,timestamp
+                        open-meteo,temperature,10,C,2026-12-01
+                        """
         );
 
         CsvStorage storage = new CsvStorage(file);

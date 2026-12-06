@@ -30,7 +30,4 @@ public class SourceRegistry {
         return source;
     }
 
-    public List<String> getAvailableSources() {
-        return sources.keySet().stream().sorted().toList();
-    }
 }

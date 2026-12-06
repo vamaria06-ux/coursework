@@ -358,4 +358,73 @@ class PollingSessionManagerTest {
         verify(executor, never()).shutdownNow();
     }
 
+    @Test
+    void shouldRemoveDuplicatesWhenIntervalPositive() {
+        PollRequest request = new PollRequest(
+                "open-meteo",
+                Map.of("latitude", "59.93", "longitude", "30.31")
+        );
+
+        var settings = new PollingSettingsResolver.ResolvedSettings(
+                2, 10, "json", "data/test.json",
+                WriteMode.APPEND,
+                List.of(request, request)
+        );
+
+        doReturn(futures.getFirst()).when(scheduler).schedule(
+                any(PollRequest.class),
+                eq(10L),
+                eq(sessionStorage),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
+        );
+
+        manager.start(settings);
+
+        assertEquals(1, manager.getTaskCount());
+
+        verify(scheduler, times(1)).schedule(
+                eq(request),
+                eq(10L),
+                eq(sessionStorage),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
+        );
+    }
+
+    @Test
+    void shouldKeepDuplicatesWhenIntervalZero() {
+        PollRequest request = new PollRequest(
+                "open-meteo",
+                Map.of("latitude", "59.93", "longitude", "30.31")
+        );
+
+        var settings = new PollingSettingsResolver.ResolvedSettings(
+                2, 0, "json", "data/test.json",
+                WriteMode.APPEND,
+                List.of(request, request)
+        );
+
+        doReturn(futures.get(0), futures.get(1))
+                .when(scheduler).schedule(
+                        any(PollRequest.class),
+                        eq(0L),
+                        eq(sessionStorage),
+                        any(BooleanSupplier.class),
+                        any(Runnable.class)
+                );
+
+        manager.start(settings);
+
+        assertEquals(2, manager.getTaskCount());
+
+        verify(scheduler, times(2)).schedule(
+                eq(request),
+                eq(0L),
+                eq(sessionStorage),
+                any(BooleanSupplier.class),
+                any(Runnable.class)
+        );
+    }
+
 }
